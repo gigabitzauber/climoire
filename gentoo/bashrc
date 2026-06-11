@@ -1,0 +1,63 @@
+# Edit the package.use file for a given package atom. If no package atom is given, edit make.conf.
+# If a package name is given, edit /etc/portage/package.use/<package_name>.
+# If a full package atom is given, derive the package name from the atom and edit
+# /etc/portage/package.use/<package_name>.
+# If the matching use file already exists, it is opened for editing.
+# If no file exists yet, it is created containing the atom and then opened.
+# After editing, if the file ends up unchanged and exactly matches the original
+# atom, the is optionally removed again to avoid stale files.
+uf() {(
+  local portage_cfg_dir="/etc/portage"
+  local package_atom="$1"
+  local package_name="${package_atom#*/}"
+  if [ -z "${package_name}" ]; then package_name="${package_atom}" ; fi
+  local file_part="package.use/${package_name}"
+
+  if [ -z "${package_atom}" ]; then
+    file_part="make.conf"
+  elif [ ! -e "${portage_cfg_dir}/${file_part}" ]; then
+    sudo sh -c "echo '${package_atom}' > '${portage_cfg_dir}/${file_part}'"
+  fi
+
+  sudo nano "${portage_cfg_dir}/${file_part}"
+  if [ "${package_atom}" = "$(cat ${portage_cfg_dir}/${file_part})" ]; then
+    sudo rm -i "${portage_cfg_dir}/${file_part}"
+  fi
+)}
+export -f uf
+
+# Properly unmerge a package.
+um() {(
+  sudo emerge --deselect "$1"
+  sudo emerge -acv "$1"
+  sudo emerge -acv
+)}
+export -f um
+
+# Search for the occurrence of a string in the portage configuration files.
+ufs() {(
+  grep -HIirn "$1" /etc/portage
+)}
+export -f ufs
+
+# Sync and world update.
+alias wu="sudo emerge --sync && sudo emerge -av --update --deep --changed-use --with-bdeps=y @world"
+# World update without syncing first, for when you just want to apply some new USE flags or something.
+alias wus="sudo emerge -av --update --deep --changed-use --with-bdeps=y @world"
+# Emerge a package.
+alias e="sudo emerge -avt --changed-use --newuse --with-bdeps=y"
+# Read news items.
+alias nr="sudo eselect news read | more"
+# Force re merging of a package.
+alias re="sudo emerge -av --with-bdeps=y"
+# Find out why a package has been pulled in by showing the dependency tree.
+alias why="sudo emerge -pv --depclean"
+# Update portage itself.
+alias up="sudo emerge --oneshot sys-apps/portage"
+
+# Add git information to the prompt.
+# Show the current branch and whether there are uncommitted changes.
+. /usr/share/bash-completion/completions/git
+. /usr/share/git/git-prompt.sh
+export PS1='\[\033[01;32m\]\u@\h\[\033[01;34m\] \w\[\033[01;33m\]$(__git_ps1)\[\033[01;34m\] \$\[\033[00m\] '
+export GIT_PS1_SHOWDIRTYSTATE=1
